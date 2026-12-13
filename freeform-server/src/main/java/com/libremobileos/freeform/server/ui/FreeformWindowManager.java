@@ -24,20 +24,25 @@ public class FreeformWindowManager {
         FreeformWindow window = new FreeformWindow(handler, context, appConfig, freeformConfig);
         dlog(TAG, "addWindow: " + packageName + "/" + activityName + ", freeformId=" + window.getFreeformId()
                 + ", existing freeformWindows=" + freeformWindows);
-        FreeformWindow oldWindow = freeformWindows.get(window.getFreeformId());
+        final FreeformWindow oldWindow;
+        synchronized (freeformWindows) {
+            oldWindow = freeformWindows.put(window.getFreeformId(), window);
+        }
         if (oldWindow != null) {
             oldWindow.close();
             oldWindow.destroy("addWindow", false);
         }
-        freeformWindows.put(window.getFreeformId(), window);
     }
 
     /**
      * @param freeformId packageName,activityName,userId
      */
     public static void removeWindow(String freeformId, Boolean close) {
-        FreeformWindow removedWindow = freeformWindows.remove(freeformId);
-        if (close && removedWindow != null)
+        final FreeformWindow removedWindow;
+        synchronized (freeformWindows) {
+            removedWindow = freeformWindows.remove(freeformId);
+        }
+        if (Boolean.TRUE.equals(close) && removedWindow != null)
             removedWindow.close();
     }
 

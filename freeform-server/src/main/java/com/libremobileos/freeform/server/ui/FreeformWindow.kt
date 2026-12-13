@@ -203,7 +203,7 @@ class FreeformWindow(
             flags = if (hasSecureWindowOnScreen) {
                 flags or WindowManager.LayoutParams.FLAG_SECURE
             } else {
-                flags xor WindowManager.LayoutParams.FLAG_SECURE
+                flags and WindowManager.LayoutParams.FLAG_SECURE.inv()
             }
         }
         handler.post {
@@ -279,7 +279,7 @@ class FreeformWindow(
     @SuppressLint("WrongConstant")
     private fun addFreeformView(): Boolean {
         dlog(TAG, "addFreeformView")
-        val tmpFreeformLayout = resourceHolder.getLayout(FREEFORM_LAYOUT)!! ?: return false
+        val tmpFreeformLayout = resourceHolder.getLayout(FREEFORM_LAYOUT) ?: return false
         freeformLayout = tmpFreeformLayout
         freeformWindowView = FrameLayout(context).apply {
             clipChildren = false

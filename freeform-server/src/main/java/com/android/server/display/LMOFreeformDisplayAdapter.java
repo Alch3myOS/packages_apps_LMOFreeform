@@ -82,12 +82,18 @@ public class LMOFreeformDisplayAdapter extends DisplayAdapter {
             lmoFreeformDisplayCallbackArrayMap.put(device, callback);
 
             mHandler.postDelayed(() -> {
-                LogicalDisplay display = mLogicalDisplayMapper.getDisplayLocked(device);
-                Slog.i(TAG, "findLogicalDisplayForDevice " + display);
+                final int displayId;
+                synchronized (getSyncRoot()) {
+                    LogicalDisplay display = mLogicalDisplayMapper.getDisplayLocked(device);
+                    Slog.i(TAG, "findLogicalDisplayForDevice " + display);
+                    if (display == null) {
+                        return;
+                    }
+                    displayId = display.getDisplayIdLocked();
+                }
                 try {
-                    callback.onDisplayAdd(display.getDisplayIdLocked());
+                    callback.onDisplayAdd(displayId);
                 } catch (Exception ignored) {
-
                 }
             }, 500);
 
@@ -164,7 +170,7 @@ public class LMOFreeformDisplayAdapter extends DisplayAdapter {
 
        super(LMOFreeformDisplayAdapter.this, displayToken, uniqueId, getContext());
             mName = uniqueId;
-            mRefreshRate = refreshRate;
+            mRefreshRate = refreshRate >= 1f ? refreshRate : 60f;
             mDisplayPresentationDeadlineNanos = presentationDeadlineNanos;
             mFlags = flags;
             mSurface = surface;
@@ -179,13 +185,14 @@ public class LMOFreeformDisplayAdapter extends DisplayAdapter {
 
         public void resizeLocked(int width, int height, int densityDpi) {
             if (mWidth != width || mHeight != height || mDensityDpi != densityDpi) {
-                sendDisplayDeviceEventLocked(this, DISPLAY_DEVICE_EVENT_CHANGED);
-                sendTraversalRequestLocked();
                 mWidth = width;
                 mHeight = height;
                 mMode = createMode(width, height, mRefreshRate);
                 mDensityDpi = densityDpi;
                 mInfo = null;
+                mPendingChanges |= PENDING_RESIZE;
+                sendDisplayDeviceEventLocked(this, DISPLAY_DEVICE_EVENT_CHANGED);
+                sendTraversalRequestLocked();
             }
         }
 
@@ -253,7 +260,7 @@ public class LMOFreeformDisplayAdapter extends DisplayAdapter {
                 mInfo.xDpi = mDensityDpi;
                 mInfo.yDpi = mDensityDpi;
                 mInfo.presentationDeadlineNanos = mDisplayPresentationDeadlineNanos +
-                        1000000000L / (int) mRefreshRate;   // display's deadline + 1 frame
+                        1000000000L / Math.max(1, (int) mRefreshRate);   // display's deadline + 1 frame
                 //mInfo.flags = DisplayDeviceInfo.FLAG_PRESENTATION;
                 if (mFlags.mSecure) {
                     mInfo.flags |= DisplayDeviceInfo.FLAG_SECURE;
